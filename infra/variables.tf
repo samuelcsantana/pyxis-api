@@ -244,9 +244,20 @@ variable "connector_metadata_cache_seconds" {
 }
 
 variable "function_throttles_alarm_threshold" {
-  description = "Throttled requests to the HTTP function within five minutes at which the alarm fires."
+  description = "Throttled requests to the HTTP function within five minutes that count as a breaching period."
   type        = number
   default     = 10
+}
+
+variable "function_throttles_alarm_periods" {
+  description = "Five-minute periods in a row that must breach before the throttles alarm fires. One is every burst; two leaves out a burst of seconds met by a cold function."
+  type        = number
+  default     = 2
+
+  validation {
+    condition     = var.function_throttles_alarm_periods >= 1 && var.function_throttles_alarm_periods <= 12 && floor(var.function_throttles_alarm_periods) == var.function_throttles_alarm_periods
+    error_message = "function_throttles_alarm_periods must be a whole number from 1 to 12."
+  }
 }
 
 variable "repeated_trials_alarm_threshold" {

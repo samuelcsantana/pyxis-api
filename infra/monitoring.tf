@@ -209,18 +209,18 @@ resource "aws_cloudwatch_metric_alarm" "daily_job_step_failures" {
 
 resource "aws_cloudwatch_metric_alarm" "function_throttles" {
   alarm_name          = "${var.project}-function-throttles"
-  alarm_description   = "${var.function_throttles_alarm_threshold} or more requests were refused within five minutes because every execution environment of the HTTP function was busy: raise http_reserved_concurrency or look for abuse."
+  alarm_description   = "${var.function_throttles_alarm_threshold} or more requests were refused in each of ${var.function_throttles_alarm_periods} five-minute periods in a row because every execution environment of the HTTP function was busy: raise http_reserved_concurrency or look for abuse. A burst that ends within one period does not fire it, and no e-mail follows when it clears."
   namespace           = "AWS/Lambda"
   metric_name         = "Throttles"
   dimensions          = { FunctionName = aws_lambda_function.api.function_name }
   statistic           = "Sum"
   period              = 300
-  evaluation_periods  = 1
+  evaluation_periods  = var.function_throttles_alarm_periods
+  datapoints_to_alarm = var.function_throttles_alarm_periods
   threshold           = var.function_throttles_alarm_threshold
   comparison_operator = "GreaterThanOrEqualToThreshold"
   treat_missing_data  = "notBreaching"
   alarm_actions       = [aws_sns_topic.alerts.arn]
-  ok_actions          = [aws_sns_topic.alerts.arn]
 }
 
 resource "aws_cloudwatch_log_metric_filter" "repeated_trials" {
