@@ -232,6 +232,17 @@ variable "daily_job_step_failures_alarm_threshold" {
   default     = 1
 }
 
+variable "connector_metadata_cache_seconds" {
+  description = "Seconds CloudFront keeps the connector's OAuth discovery documents. It is also how long they stay readable after REMOTE_MCP_OPEN is switched off."
+  type        = number
+  default     = 300
+
+  validation {
+    condition     = var.connector_metadata_cache_seconds >= 1 && var.connector_metadata_cache_seconds <= 3600 && floor(var.connector_metadata_cache_seconds) == var.connector_metadata_cache_seconds
+    error_message = "connector_metadata_cache_seconds must be a whole number of seconds from 1 to 3600."
+  }
+}
+
 variable "function_throttles_alarm_threshold" {
   description = "Throttled requests to the HTTP function within five minutes at which the alarm fires."
   type        = number
