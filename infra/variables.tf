@@ -250,9 +250,9 @@ variable "function_throttles_alarm_threshold" {
 }
 
 variable "function_throttles_alarm_periods" {
-  description = "Five-minute periods in a row that must breach before the throttles alarm fires. One is every burst; two leaves out a burst of seconds met by a cold function."
+  description = "Five-minute periods in a row that must breach before the throttles alarm fires. One is every burst; two still fires when a burst of a minute or two falls across the edge of two periods; three leaves that out."
   type        = number
-  default     = 2
+  default     = 3
 
   validation {
     condition     = var.function_throttles_alarm_periods >= 1 && var.function_throttles_alarm_periods <= 12 && floor(var.function_throttles_alarm_periods) == var.function_throttles_alarm_periods

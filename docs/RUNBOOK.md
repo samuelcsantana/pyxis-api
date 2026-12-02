@@ -188,7 +188,7 @@ and once when it clears; the throttles alarm only when it fires.
 | ----------------------------------------- | ---------------------------------------------------------------------------- |
 | `pyxis-api-unhandled-errors`              | 5 or more requests end in an unexpected 500 within five minutes              |
 | `pyxis-api-function-errors`               | 3 or more HTTP function invocations fail or time out in five minutes         |
-| `pyxis-api-function-throttles`            | 10 or more throttled requests in each of two five-minute periods in a row    |
+| `pyxis-api-function-throttles`            | 10 or more throttled requests in each of three five-minute periods in a row  |
 | `pyxis-api-jobs-function-errors`          | A jobs function invocation fails or times out (a daily step, digest, export) |
 | `pyxis-api-daily-jobs-missed`             | No daily run logged `jobs.daily_done` within 26 hours                        |
 | `pyxis-api-daily-job-step-failures`       | A step of the jobs function logs its failure (see The daily jobs)            |
@@ -207,11 +207,11 @@ in both functions' logs; `account:close` runs on the operator's machine, so its 
 its own output instead. The two SES alarms read the account's own reputation metrics
 (`AWS/SES`, `Reputation.BounceRate` and `Reputation.ComplaintRate`) and exist only when the mail
 goes through SES; a run of sign-up codes sent to made-up addresses is the likely cause of a
-bounce alarm, and the sign-up cap alarm usually comes first. The throttles alarm waits for two
+bounce alarm, and the sign-up cap alarm usually comes first. The throttles alarm waits for three
 periods because a cold function throttles any burst of more than `http_reserved_concurrency`
-requests for the four seconds its environments take to start: a single period of throttles is a
-burst that already ended, read in the `Throttles` metric of `AWS/Lambda` rather than in an
-e-mail. The thresholds are Terraform variables. All of them watch sa-east-1, so an outage before the
+requests for the four seconds its environments take to start, and a burst of a minute or two can
+fall across the edge of two periods: one or two periods of throttles are a burst that already
+ended, read in the `Throttles` metric of `AWS/Lambda` rather than in an e-mail. The thresholds are Terraform variables. All of them watch sa-east-1, so an outage before the
 function (DNS, the certificate, CloudFront itself) raises none; an external uptime check of
 `/health` would cover it. To see an alert e-mail arrive without breaking anything:
 
