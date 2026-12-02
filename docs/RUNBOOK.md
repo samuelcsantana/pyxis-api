@@ -581,6 +581,22 @@ The last one answers from the CloudFront Function `<project>-connector-host`, wh
 `/mcp`, `/oauth/*` and `/.well-known/oauth-*` on every host but `api_domain`, before the function
 is reached; `aws cloudfront test-function` runs it against a sample event without a request.
 
+CloudFront keeps the two discovery documents (`/.well-known/oauth-*`) for
+`connector_metadata_cache_seconds` (300 by default) under the cache policy
+`<project>-connector-metadata`; `/mcp` and `/oauth/*` are never cached. Claude reads both documents
+for every connection it checks, dozens at once, and with a cold function that burst used to fill
+the reserved concurrency and set off `<project>-function-throttles`. The API still answers them
+with `Cache-Control: no-store`; the policy's minimum TTL is what makes CloudFront keep them. A
+second request within the window shows `x-cache: Hit from cloudfront`:
+
+```bash
+curl -s -o /dev/null -D - https://<api_domain>/.well-known/oauth-authorization-server | grep -i x-cache
+```
+
+Two consequences: after `REMOTE_MCP_OPEN` is switched off the documents stay readable for up to
+that many seconds (the endpoint and the token routes refuse at once), and a deploy that changes
+them needs no invalidation as long as that wait is acceptable.
+
 ## Exports
 
 Owners export a project's events to a compressed CSV. Terraform creates the private bucket

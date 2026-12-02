@@ -22,10 +22,36 @@ resource "aws_cloudfront_origin_request_policy" "api" {
   }
 }
 
+resource "aws_cloudfront_cache_policy" "connector_metadata" {
+  name        = "${var.project}-connector-metadata"
+  comment     = "The OAuth discovery documents: public and fixed between deploys, so a burst of clients reads the edge copy."
+  min_ttl     = var.connector_metadata_cache_seconds
+  default_ttl = var.connector_metadata_cache_seconds
+  max_ttl     = var.connector_metadata_cache_seconds
+
+  parameters_in_cache_key_and_forwarded_to_origin {
+    enable_accept_encoding_brotli = true
+    enable_accept_encoding_gzip   = true
+
+    cookies_config {
+      cookie_behavior = "none"
+    }
+
+    headers_config {
+      header_behavior = "none"
+    }
+
+    query_strings_config {
+      query_string_behavior = "none"
+    }
+  }
+}
+
 locals {
-  mcp_path_pattern        = "/mcp"
-  connector_path_patterns = [local.mcp_path_pattern, "/oauth/*", "/.well-known/oauth-*"]
-  not_found_body          = jsonencode({ status_code = 404, error = "not_found", message = "Nothing lives at this address." })
+  mcp_path_pattern                = "/mcp"
+  connector_metadata_path_pattern = "/.well-known/oauth-*"
+  connector_path_patterns         = [local.mcp_path_pattern, "/oauth/*", local.connector_metadata_path_pattern]
+  not_found_body                  = jsonencode({ status_code = 404, error = "not_found", message = "Nothing lives at this address." })
 }
 
 resource "aws_cloudfront_function" "connector_host" {
@@ -102,13 +128,17 @@ resource "aws_cloudfront_distribution" "api" {
   dynamic "ordered_cache_behavior" {
     for_each = local.connector_path_patterns
     content {
-      path_pattern             = ordered_cache_behavior.value
-      target_origin_id         = "lambda-function-url"
-      viewer_protocol_policy   = "redirect-to-https"
-      allowed_methods          = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
-      cached_methods           = ["GET", "HEAD"]
-      compress                 = true
-      cache_policy_id          = data.aws_cloudfront_cache_policy.caching_disabled.id
+      path_pattern           = ordered_cache_behavior.value
+      target_origin_id       = "lambda-function-url"
+      viewer_protocol_policy = "redirect-to-https"
+      allowed_methods        = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
+      cached_methods         = ["GET", "HEAD"]
+      compress               = true
+      cache_policy_id = (
+        ordered_cache_behavior.value == local.connector_metadata_path_pattern
+        ? aws_cloudfront_cache_policy.connector_metadata.id
+        : data.aws_cloudfront_cache_policy.caching_disabled.id
+      )
       origin_request_policy_id = aws_cloudfront_origin_request_policy.api.id
       response_headers_policy_id = (
         ordered_cache_behavior.value == local.mcp_path_pattern
