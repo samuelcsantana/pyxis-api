@@ -272,7 +272,9 @@ describe('the Slack webhook routes on a server with no encryption key', () => {
     const [project] = await owner<{ id: string }[]>`
       INSERT INTO projects (name, account_id) VALUES ('Unkeyed shop', ${ACCOUNT_ID}) RETURNING id`;
     projectId = project?.id ?? '';
-    app = await createTestApp();
+    app = await createTestApp((builder) =>
+      builder.overrideProvider(CLOCK).useValue(new FixedClock(NOW)),
+    );
   });
 
   afterAll(async () => {
