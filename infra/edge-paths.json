@@ -1,0 +1,6 @@
+{
+  "mcp": "/mcp",
+  "connectorMetadata": "/.well-known/oauth-*",
+  "connectorAuthorization": "/oauth/*",
+  "api": ["/v1/*", "/health"]
+}
