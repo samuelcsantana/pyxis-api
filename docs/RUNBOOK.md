@@ -23,6 +23,19 @@ The daily job deletes events older than 13 months (per project, 10,000 rows at a
 expired or revoked dashboard sessions and expired sign-in codes. A failed step does not skip the
 others, but fails the run, and the scheduler retries it twice within the hour.
 
+CloudFront forwards to the function only the paths listed in `infra/edge-paths.json` (`/v1/*`,
+`/health`, `/mcp`, `/oauth/*` and `/.well-known/oauth-*`). Every other path gets the API's own
+`404` body from the CloudFront Function `<project>-unknown-path`, so a scanner asking for
+hundreds of paths that do not exist never starts the function. A route added outside those
+prefixes needs its pattern in that file and a `terraform apply`; the e2e test
+`edge-paths.e2e-spec.ts` fails until the file covers every route the application registers. To
+check the edge answers, look for the missing `x-amzn-requestid` header (only the function sets
+it):
+
+```bash
+curl -s -D - https://<api_domain>/wp-login.php | grep -ci x-amzn-requestid
+```
+
 ## First-time setup
 
 1. **Provisioning identity.** A role `pyxis-api-terraform` holding the permissions, scoped to the

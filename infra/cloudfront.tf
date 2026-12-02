@@ -48,9 +48,11 @@ resource "aws_cloudfront_cache_policy" "connector_metadata" {
 }
 
 locals {
-  mcp_path_pattern                = "/mcp"
-  connector_metadata_path_pattern = "/.well-known/oauth-*"
-  connector_path_patterns         = [local.mcp_path_pattern, "/oauth/*", local.connector_metadata_path_pattern]
+  edge_paths                      = jsondecode(file("${path.module}/edge-paths.json"))
+  mcp_path_pattern                = local.edge_paths.mcp
+  connector_metadata_path_pattern = local.edge_paths.connectorMetadata
+  connector_path_patterns         = [local.mcp_path_pattern, local.edge_paths.connectorAuthorization, local.connector_metadata_path_pattern]
+  api_path_patterns               = local.edge_paths.api
   not_found_body                  = jsonencode({ status_code = 404, error = "not_found", message = "Nothing lives at this address." })
 }
 
@@ -70,6 +72,27 @@ resource "aws_cloudfront_function" "connector_host" {
         statusCode: 404,
         statusDescription: "Not Found",
         headers: { "content-type": { value: "application/json" } },
+        body: { encoding: "text", data: ${jsonencode(local.not_found_body)} }
+      };
+    }
+  EOT
+}
+
+resource "aws_cloudfront_function" "unknown_path" {
+  name    = "${var.project}-unknown-path"
+  runtime = "cloudfront-js-2.0"
+  comment = "404 at the edge for every path the API does not serve, so a scan never starts the function."
+  publish = true
+  code    = <<-EOT
+    function handler() {
+      return {
+        statusCode: 404,
+        statusDescription: "Not Found",
+        headers: {
+          "content-type": { value: "application/json" },
+          "cache-control": { value: "no-store" },
+          "x-content-type-options": { value: "nosniff" }
+        },
         body: { encoding: "text", data: ${jsonencode(local.not_found_body)} }
       };
     }
@@ -123,6 +146,25 @@ resource "aws_cloudfront_distribution" "api" {
     compress                 = true
     cache_policy_id          = data.aws_cloudfront_cache_policy.caching_disabled.id
     origin_request_policy_id = aws_cloudfront_origin_request_policy.api.id
+
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.unknown_path.arn
+    }
+  }
+
+  dynamic "ordered_cache_behavior" {
+    for_each = local.api_path_patterns
+    content {
+      path_pattern             = ordered_cache_behavior.value
+      target_origin_id         = "lambda-function-url"
+      viewer_protocol_policy   = "redirect-to-https"
+      allowed_methods          = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
+      cached_methods           = ["GET", "HEAD"]
+      compress                 = true
+      cache_policy_id          = data.aws_cloudfront_cache_policy.caching_disabled.id
+      origin_request_policy_id = aws_cloudfront_origin_request_policy.api.id
+    }
   }
 
   dynamic "ordered_cache_behavior" {
